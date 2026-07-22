@@ -2,8 +2,9 @@
 
 `dopet` v0.0.1 is a small Windows desktop overlay. It renders a single
 greeting from a local list with a typewriter animation, in a transparent,
-borderless, always-on-top, click-through, non-focusable window that
-sits in the bottom-right of the work area. It does not accept input,
+borderless, always-on-top, non-focusable window that
+sits in the bottom-right of the work area. You can drag the visible
+surface to reposition it; beyond that it does not accept input,
 make network calls, persist data, or touch the camera or microphone.
 
 The product, architecture, and acceptance criteria are documented in

@@ -24,8 +24,8 @@ use crate::state::AppState;
 /// - `prepare_main_window` or `move_to_default_position` fails (e.g.
 ///   the `WebView2` host can't be reached, the DPI monitor handle is
 ///   unavailable, or `SetProcessDpiAwarenessContext` rejection),
-/// - the tray icon fails to install (asset missing and the fallback
-///   decoder failed, or the menu builder hit a Windows API limit).
+/// - the tray icon fails to install (the embedded `icons/tray.png`
+///   fails to decode, or the menu builder hit a Windows API limit).
 ///
 /// All are surfaced through `Box<dyn std::error::Error>` so callers
 /// only need `Display` and `Debug`. v0.0.1 aborts startup on any of

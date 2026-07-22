@@ -3,7 +3,8 @@
 //! These tests fail if anyone drifts from the contract documented in
 //! `dopet-v001-implementation-plan.md` §2/§3/§9/§26/§27:
 //! - exactly one IPC command is registered
-//! - the capability allowlist is `core:default` only
+//! - the capability allowlist is `core:default` plus the documented
+//!   `core:window:allow-start-dragging` (surface drag-to-move) only
 //! - the CSP string equals the plan's starting CSP exactly
 //! - no forbidden Tauri plugins are enabled
 //! - `devtools` is explicitly disabled in window config
@@ -65,7 +66,11 @@ fn capabilities_allowlist_is_minimal() {
         .and_then(|v| v.as_array())
         .expect("capabilities/main.json has a permissions array");
 
-    let allowed = ["core:default"];
+    // `core:window:allow-start-dragging` justification: the user
+    // repositions the overlay by dragging the visible surface
+    // (frontend mousedown -> `startDragging`). It only moves the
+    // window; it cannot resize, close, create, or focus anything.
+    let allowed = ["core:default", "core:window:allow-start-dragging"];
     let forbidden = [
         "shell",
         "fs",

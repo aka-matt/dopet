@@ -1,8 +1,8 @@
 //! Cross-platform window port.
 //!
 //! v0.0.1 implements the minimum surface required to:
-//! 1. Prepare the main window after Rust setup (apply click-through,
-//!    resolve default position).
+//! 1. Prepare the main window after Rust setup (cursor events enabled
+//!    so the surface is draggable, resolve default position).
 //! 2. Show / hide the window without leaking Tauri handles.
 //! 3. Toggle click-through should the interaction model change later.
 
@@ -35,14 +35,14 @@ pub struct WindowGeometry {
 /// and tray services couldn't share a single window reference.
 #[allow(clippy::missing_errors_doc)]
 pub trait WindowPort: Send + Sync {
-    /// Locate the main window, configure click-through, and move it to
-    /// its default position. Must be idempotent.
+    /// Locate the main window, apply the initial cursor-event policy,
+    /// and move it to its default position. Must be idempotent.
     ///
     /// # Errors
     ///
     /// Returns `WindowError::OperationFailed` when the platform call to
-    /// apply click-through fails (e.g. the window handle is no longer
-    /// valid).
+    /// apply the cursor-event policy fails (e.g. the window handle is
+    /// no longer valid).
     fn prepare_main_window(&self) -> Result<(), WindowError>;
 
     /// Show the main window. Called after the frontend signals ready.
@@ -61,9 +61,9 @@ pub trait WindowPort: Send + Sync {
     /// to hide the window.
     fn hide_main_window(&self) -> Result<(), WindowError>;
 
-    /// Toggle click-through. v0.0.1 sets it to true once and never
-    /// exposes this to the frontend; future interaction modes will use
-    /// it from Rust only.
+    /// Toggle click-through. v0.0.1 keeps it off so the visible surface
+    /// can be dragged, and never exposes the toggle to the frontend;
+    /// future interaction modes will drive it from Rust only.
     ///
     /// # Errors
     ///

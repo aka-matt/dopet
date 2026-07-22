@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window",
-  "description": "Minimal capabilities for the non-interactive dopet window. No shell, fs, http, clipboard, opener, or global-shortcut.",
+  "description": "Minimal capabilities for the dopet window. `core:window:allow-start-dragging` is granted so the user can reposition the overlay by dragging the visible surface (frontend mousedown -> `startDragging`); it only moves the window, it cannot resize, close, or create anything. No shell, fs, http, clipboard, opener, or global-shortcut.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
 }

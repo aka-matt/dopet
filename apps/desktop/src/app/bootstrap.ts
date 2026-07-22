@@ -36,10 +36,9 @@ function installGlobalErrorHandlers(): void {
   window.addEventListener('unhandledrejection', (event) => {
     console.warn('[dopet][unhandled-rejection]', event.reason);
   });
-  // Suppress the WebView2 default context menu. The window is click-
-  // through on the desktop, but right-clicks that reach the webview
-  // (e.g. via accessibility tooling or future non-click-through modes)
-  // should not show a browser menu in a non-interactive overlay.
+  // Suppress the WebView2 default context menu. The window receives
+  // mouse events so the surface can be dragged, but right-clicks must
+  // not show a browser menu on the overlay.
   window.addEventListener('contextmenu', (event) => {
     event.preventDefault();
   });

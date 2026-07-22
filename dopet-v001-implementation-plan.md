@@ -42,7 +42,7 @@
 2. 窗口没有标题栏、边框和普通背景；
 3. 窗口保持在普通应用窗口之上；
 4. 窗口不抢占键盘焦点；
-5. 鼠标点击穿透该窗口，不影响其下方的桌面或其他应用；
+5. 用户可按住窗口可见区域拖拽，把窗口移动到任意位置；
 6. 应用从本地 greeting 列表中随机选择一条文本；
 7. `react-type-animation` 以打字机动画显示该文本；
 8. 文本完成后保持显示，直到应用退出；
@@ -52,7 +52,7 @@
 ### 2.2 v0.0.1 明确不做
 
 - 不根据时间自动切换 greeting；
-- 不接受点击、拖拽、悬停或键盘输入；
+- 除"拖拽可见区域移动窗口"外，不接受点击、悬停或键盘输入；
 - 不显示聊天输入框；
 - 不调用任何外部 API；
 - 不接入 AI；
@@ -793,7 +793,7 @@ fn main() {
 - 注册 commands；
 - 初始化托盘；
 - 获取主窗口；
-- 设置鼠标穿透；
+- 设置鼠标事件策略（保持可拖拽，非穿透）；
 - 创建 AppState；
 - 处理退出和窗口关闭；
 - 不包含业务细节。
@@ -837,22 +837,27 @@ Tauri adapter 实现：
 - 前端 ready 后 `show()`；
 - 保持业务服务不直接依赖具体 Tauri handle。
 
-### 10.3.1 鼠标穿透
+### 10.3.1 鼠标事件与拖拽
 
-v0.0.1 在 Rust 初始化阶段执行：
+v0.0.1 在 Rust 初始化阶段保持鼠标事件可达（**不**开启穿透）：
 
 ```rust
-window.set_ignore_cursor_events(true)?;
+window.set_ignore_cursor_events(false)?;
 ```
 
-理由：
+用户按住可见区域（`FloatingSurface`）即可拖拽移动窗口：前端 `mousedown`
+调用 `platform/tauri/windowClient.ts` 的 `startWindowDrag()`（即
+`getCurrentWindow().startDragging()`），由操作系统接管后续的移动循环，
+直到松开按键，前端无需处理拖拽中途事件。
 
-- 首版没有鼠标交互；
-- 不需要 JS capability 暴露“设置鼠标穿透”权限；
-- 避免前端出错后窗口意外拦截桌面点击；
-- 将来交互版再增加有限状态机控制穿透。
+约束：
 
-未来交互状态机：
+- 仅为此向前端开放 `core:window:allow-start-dragging` capability（只能移动窗口，不能缩放、关闭或创建）；
+- “设置鼠标穿透”仍是 Rust 专属能力，不以 command 或 capability 形式暴露给前端，避免前端出错后窗口意外拦截桌面点击；
+- 窗口配置 `dragDropEnabled: false`，避免 WebView2 原生拖拽与窗口拖拽竞争；
+- 窗口保持 non-focusable，拖拽不抢键盘焦点。
+
+未来若需要“空闲时穿透、交互时可达”的完整体验，再引入有限状态机：
 
 ```text
 PASS_THROUGH
@@ -1029,7 +1034,7 @@ v0.0.1 原则：
 - 不启用 opener；
 - 不启用 clipboard；
 - 不把所有 core permission 一次性开放；
-- 鼠标穿透在 Rust 侧设置，不从前端开放；
+- 鼠标事件策略在 Rust 侧设置；前端仅获授 `core:window:allow-start-dragging` 用于拖拽移动窗口（只能移动，不能缩放/关闭/创建），穿透开关不开放；
 - production 禁用 DevTools；
 - CSP 只允许本地资源。
 
@@ -1039,10 +1044,11 @@ v0.0.1 原则：
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window",
-  "description": "Minimal capabilities for the non-interactive dopet window.",
+  "description": "Minimal capabilities for the dopet window. `core:window:allow-start-dragging` lets the user reposition the overlay by dragging the visible surface; nothing else is granted.",
   "windows": ["main"],
   "permissions": [
-    "core:default"
+    "core:default",
+    "core:window:allow-start-dragging"
   ]
 }
 ```
@@ -1090,7 +1096,7 @@ form-action 'none';
 未来可能的需求：
 
 - 点击宠物；
-- 拖拽；
+- 拖拽（基础版已随 v0.0.1 落地：按住可见区域移动窗口）；
 - hover；
 - 右键菜单；
 - 全局鼠标位置；
@@ -1478,7 +1484,7 @@ show
 | Windows 10 | 100% | 单屏 | 启动、动画、退出 |
 | Windows 10 | 150% | 单屏 | 尺寸、清晰度、位置 |
 | Windows 11 | 100% | 单屏 | 透明、置顶、托盘 |
-| Windows 11 | 125% | 双屏 | 位置、焦点、穿透 |
+| Windows 11 | 125% | 双屏 | 位置、焦点、拖拽 |
 | Windows 11 | 150% | 双屏 | DPI、任务栏遮挡 |
 
 还需验证：
@@ -1665,7 +1671,7 @@ WebView2 策略：
 
 - 透明无边框窗口；
 - always-on-top；
-- click-through；
+- 可见区域可拖拽移动（click-through 关闭）；
 - 非 focusable；
 - ready 后显示；
 - 默认位置；
@@ -1755,7 +1761,7 @@ WebView2 策略：
 | 风险 | 影响 | 缓解 |
 |---|---|---|
 | 透明窗口白闪 | 启动体验差 | `visible:false`、ready 后 show、`noRedirectionBitmap`、真机测试 |
-| 点击穿透失败 | 挡住桌面操作 | Rust 启动时设置、Windows 冒烟测试、失败时自动隐藏窗口 |
+| 拖拽失效或窗口拦截点击 | 窗口无法移动或挡住其下方操作 | `mousedown → startDragging` 链路集中在 `windowClient.ts`、Windows 冒烟测试覆盖拖拽、托盘可隐藏窗口 |
 | `react-type-animation` props 不更新 | 后续轮播异常 | 统一 wrapper、使用 key remount 或替换实现 |
 | 无任务栏且无退出入口 | 用户无法正常关闭 | v0.0.1 必须提供托盘退出 |
 | DPI 定位偏移 | 窗口出屏或遮挡任务栏 | 独立 placement service、多缩放测试 |
@@ -1785,7 +1791,7 @@ WebView2 策略：
 ### v1.2：鼠标互动
 
 - 可点击区域；
-- 拖拽；
+- 拖拽完整版（基础拖拽已随 v0.0.1 交付，此处指与状态机/持久化联动）；
 - 右键菜单；
 - click-through 状态机；
 - 位置持久化；
@@ -1943,7 +1949,7 @@ tauri-plugin-autostart
 2. greeting 作为独立 feature；
 3. 第三方打字动画只存在于一个 adapter component 中；
 4. 窗口系统能力集中在 Rust window module；
-5. v0.0.1 默认 click-through 和 non-focusable；
+5. v0.0.1 默认 non-focusable，可见区域可拖拽移动（click-through 保持关闭）；
 6. 必须提供托盘退出；
 7. capabilities 保持最小；
 8. 网络、AI、输入和媒体通过 ports 预留，而不提前实现；

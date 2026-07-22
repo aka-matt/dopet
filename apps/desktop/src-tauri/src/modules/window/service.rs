@@ -63,9 +63,12 @@ impl WindowService {
 
 impl WindowPort for WindowService {
     fn prepare_main_window(&self) -> Result<(), WindowError> {
-        // Click-through is set once at init and intentionally not exposed
-        // to the frontend. A buggy webview cannot trap the desktop.
-        self.set_click_through(true)?;
+        // Click-through stays OFF: the user drags the visible surface to
+        // reposition the window, so the webview must receive cursor
+        // events (mousedown -> `startDragging`). Toggling click-through
+        // is still intentionally not exposed to the frontend — a buggy
+        // webview must not be able to trap the desktop.
+        self.set_click_through(false)?;
         Ok(())
     }
 

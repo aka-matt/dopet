@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What dopet is
 
-`dopet` v0.0.1 is a Windows desktop overlay app. It shows a transparent, borderless, always-on-top, click-through, non-focusable window in the bottom-right of the work area that types a greeting from a local JSON list. It has no UI input, no network, no camera, no microphone, no persistence. v0.0.1's only IPC command is `lifecycle_frontend_ready`. The full product definition and acceptance criteria live in `dopet-v001-implementation-plan.md` (sections 2, 3, 9); treat that file as the source of truth for what is and isn't in scope.
+`dopet` v0.0.1 is a Windows desktop overlay app. It shows a transparent, borderless, always-on-top, non-focusable window in the bottom-right of the work area that types a greeting from a local JSON list. The user can reposition the window by dragging the visible surface; other than that it has no UI input, no network, no camera, no microphone, no persistence. v0.0.1's only IPC command is `lifecycle_frontend_ready`. The full product definition and acceptance criteria live in `dopet-v001-implementation-plan.md` (sections 2, 3, 9); treat that file as the source of truth for what is and isn't in scope.
 
 ## Toolchain prerequisites (Windows)
 
@@ -105,7 +105,7 @@ Forbidden edges:
 - `main.rs` is just `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")] fn main() { dopet_desktop_lib::run() }`.
 - `lib.rs` builds the Tauri `Builder`, calls `bootstrap::configure`, registers the `frontend_ready` command, and runs. No business logic.
 - The window module owns `WindowPort` (cross-platform trait). v0.0.1 implements: `prepare_main_window`, `show_main_window`, `hide_main_window`, `set_click_through`, `move_to_default_position`.
-- Click-through (`set_ignore_cursor_events(true)`) is set in Rust during init and is **not** exposed as a Tauri command or capability. This keeps a buggy frontend from accidentally trapping the desktop.
+- Click-through stays **off** so the surface is draggable: `FloatingSurface` handles `mousedown` → `startWindowDrag()` (`platform/tauri/windowClient.ts`) → `getCurrentWindow().startDragging()`, which needs the `core:window:allow-start-dragging` capability. Toggling click-through (`set_click_through`) remains Rust-only — never expose it as a Tauri command or capability, so a buggy frontend cannot trap the desktop. `dragDropEnabled` is `false` in window config so WebView2's native drag doesn't compete with the window drag.
 - Default position is bottom-right of the work area, 24 logical px from the right and bottom edges, accounting for DPI / multi-monitor / taskbar placement. Calculation lives in `WindowPlacementService`, never in `lib.rs` or tray callbacks.
 - v0.0.1 errors must be structured enums (`thiserror`) serialized as `{ code, message, retryable, details? }`. User-facing text is separated from error codes.
 - No `unwrap()`/`expect()` in business paths; only the composition root may `expect` on init failures.
@@ -124,7 +124,7 @@ Forbidden edges:
 0. Repo + toolchain (scaffold, move to `apps/desktop`, workspace, `rust-toolchain.toml`, README)
 1. Module skeletons (`app`, `modules/greeting`, `modules/window-shell`, `platform/tauri`, Rust `window`/`lifecycle`/`tray`, dependency rules)
 2. Greeting feature (JSON, selector, typewriter wrapper, styles, unit tests)
-3. Desktop window (transparent, no-decorations, always-on-top, click-through, non-focusable, default placement, multi-DPI)
+3. Desktop window (transparent, no-decorations, always-on-top, draggable surface, non-focusable, default placement, multi-DPI)
 4. Tray + lifecycle (tray icon, show/hide, quit, close-to-hide, no-console release build)
 5. Quality + release (test matrix, CI, NSIS, README, v0.0.1 acceptance report)
 

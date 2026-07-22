@@ -33,18 +33,12 @@
         "focusable": false,
         "visible": false,
         "noRedirectionBitmap": true,
-        "center": false
+        "center": false,
+        "dragDropEnabled": false
       }
     ],
     "security": {
       "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none';"
-    },
-    "trayIcon": {
-      "id": "main-tray",
-      "iconPath": "icons/tray.png",
-      "iconAsTemplate": false,
-      "menuOnLeftClick": false,
-      "tooltip": "dopet"
     }
   },
   "bundle": {
