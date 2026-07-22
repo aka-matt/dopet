@@ -35,7 +35,7 @@ pnpm lint            # pnpm -r lint
 pnpm typecheck       # pnpm -r typecheck
 pnpm test            # pnpm -r test
 pnpm --filter @dopet/desktop test                # tests in the desktop app only
-pnpm --filter @dopet/desktop tauri dev           # same as pnpm dev but explicit
+pnpm --filter @dopet/desktop dev                 # same as pnpm dev but explicit
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
