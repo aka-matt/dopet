@@ -11,25 +11,34 @@ use tauri::{
 };
 
 use crate::modules::tray::menu::{self, ITEM_QUIT, ITEM_TOGGLE};
-use crate::modules::window::WindowService;
 use crate::state::AppState;
 
+/// Depends on the `WindowPort` trait (not the concrete Tauri
+/// implementation) so it can be unit-tested with a mock port.
 #[derive(Clone)]
 pub struct TrayService {
     app: AppHandle,
     state: Arc<AppState>,
-    window: Arc<WindowService>,
+    window: Arc<dyn WindowPort>,
 }
 
 impl TrayService {
-    pub fn new(app: AppHandle, state: AppState, window: WindowService) -> Self {
+    pub fn new(app: AppHandle, state: AppState, window: Arc<dyn WindowPort>) -> Self {
         Self {
             app,
             state: Arc::new(state),
-            window: Arc::new(window),
+            window,
         }
     }
 
+    /// Register the tray icon, menu, and click handlers.
+    ///
+    /// # Errors
+    ///
+    /// Returns the underlying `tauri::Error` if menu construction
+    /// (`TrayService::install` → `menu::build`) or tray icon creation
+    /// fails. Callers should treat install failure as fatal startup —
+    /// the user has no obvious way to recover when the tray is missing.
     pub fn install(self) -> tauri::Result<()> {
         let menu = menu::build(&self.app)?;
         let icon = Self::load_icon()?;
@@ -66,7 +75,7 @@ impl TrayService {
 
 fn handle_menu_closure(
     state: Arc<AppState>,
-    window: Arc<WindowService>,
+    window: Arc<dyn WindowPort>,
 ) -> impl Fn(&tauri::AppHandle, MenuEvent) + Send + Sync + 'static {
     move |app, event| match event.id().as_ref() {
         ITEM_TOGGLE => toggle_visibility(window.as_ref()),
@@ -79,7 +88,7 @@ fn handle_menu_closure(
 }
 
 fn handle_click_closure(
-    window: Arc<WindowService>,
+    window: Arc<dyn WindowPort>,
 ) -> impl Fn(&tauri::tray::TrayIcon, TrayIconEvent) + Send + Sync + 'static {
     move |_tray, event| {
         if let TrayIconEvent::Click {
@@ -94,16 +103,20 @@ fn handle_click_closure(
     }
 }
 
-fn toggle_visibility(window: &WindowService) {
+fn toggle_visibility(window: &dyn WindowPort) {
     match window.visibility() {
         Ok(dopet_core::WindowVisibility::Shown) => {
-            let _ = window.hide_main_window();
+            if let Err(err) = window.hide_main_window() {
+                eprintln!("[dopet][WARN] tray hide failed: {err}");
+            }
         }
         Ok(dopet_core::WindowVisibility::Hidden) => {
-            let _ = window.show_main_window();
+            if let Err(err) = window.show_main_window() {
+                eprintln!("[dopet][WARN] tray show failed: {err}");
+            }
         }
         Err(err) => {
-            eprintln!("[dopet][WARN] tray toggle failed: {err}");
+            eprintln!("[dopet][WARN] tray visibility query failed: {err}");
         }
     }
 }

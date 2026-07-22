@@ -26,7 +26,7 @@ When this README and the plan disagree, the plan wins.
 corepack enable
 pnpm install
 pnpm dev          # hot-reloading Tauri window
-pnpm build        # produces an NSIS installer under apps\desktop\src-tauri\target\release\bundle\nsis
+pnpm build        # produces an NSIS installer under target\release\bundle\nsis (workspace root)
 pnpm check        # lint + typecheck + test
 ```
 

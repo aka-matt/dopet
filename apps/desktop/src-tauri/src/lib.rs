@@ -5,11 +5,15 @@
 //! the close-to-hide policy, and runs. All business logic lives in
 //! `bootstrap`, `commands`, and `modules`.
 
-mod bootstrap;
-mod commands;
-mod modules;
-mod platform;
-mod state;
+// Internal modules are exposed (`pub`) so integration tests in
+// `tests/` can verify the service layer without going through Tauri.
+// The desktop app is a binary, not a published crate, so there is no
+// risk of leaking these types to downstream users.
+pub mod bootstrap;
+pub mod commands;
+pub mod modules;
+pub mod platform;
+pub mod state;
 
 use state::AppState;
 use tauri::Manager;

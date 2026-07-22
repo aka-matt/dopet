@@ -18,3 +18,13 @@ rust-version = "1.77"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "1"
+
+# v0.0.1 ships an NSIS installer; small, optimized binaries are a hard
+# requirement. Profiles for non-root packages are ignored by Cargo, so
+# this lives at the workspace root.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

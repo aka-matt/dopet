@@ -14,8 +14,11 @@ export function selectRandomGreeting(
     return FALLBACK_GREETING;
   }
 
-  // Clamp to [0, 1) so `random() === 1` still maps to a valid index.
-  const raw = Number.isFinite(random()) ? random() : 0;
+  // Sample `random` exactly once: the validated value is the value used.
+  // A second call would either shift the result or break deterministic
+  // test doubles that count invocations.
+  const candidate = random();
+  const raw = Number.isFinite(candidate) ? candidate : 0;
   const safe = Math.min(Math.max(raw, 0), 0.9999999);
   const index = Math.floor(safe * greetings.length);
   return greetings[index] ?? greetings[0] ?? FALLBACK_GREETING;

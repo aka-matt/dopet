@@ -19,18 +19,14 @@ pub struct WindowService {
 }
 
 impl WindowService {
+    #[must_use]
     pub fn new(window: WebviewWindow) -> Self {
         Self {
             window: Arc::new(window),
         }
     }
 
-    #[allow(dead_code)]
-    pub fn raw(&self) -> &WebviewWindow {
-        &self.window
-    }
-
-    fn primary_monitor_work_area(&self) -> Result<MonitorWorkArea, WindowError> {
+    fn monitor_work_area(&self) -> Result<(MonitorWorkArea, f64), WindowError> {
         let monitor = self
             .window
             .primary_monitor()
@@ -40,11 +36,21 @@ impl WindowService {
 
         let pos = *monitor.position();
         let size = *monitor.size();
-        let _scale = monitor.scale_factor();
+        let scale = monitor.scale_factor();
 
-        Ok(work_area::primary_work_area_in_physical_px(
-            monitor, pos, size,
-        ))
+        // Tauri 2's `WebviewWindow::hwnd()` is only available on
+        // desktop platforms. On Windows it returns the raw HWND.
+        #[cfg(target_os = "windows")]
+        let hwnd = self
+            .window
+            .hwnd()
+            .map_err(|e| WindowError::OperationFailed(e.to_string()))?
+            .0 as isize;
+        #[cfg(not(target_os = "windows"))]
+        let hwnd = 0isize;
+
+        let work_area = work_area::work_area_for_window_in_physical_px(hwnd, pos, size);
+        Ok((work_area, scale))
     }
 
     fn logical_size() -> WindowSize {
@@ -80,11 +86,12 @@ impl WindowPort for WindowService {
     }
 
     fn move_to_default_position(&self) -> Result<(), WindowError> {
-        let work_area = self.primary_monitor_work_area()?;
+        let (work_area, scale_factor) = self.monitor_work_area()?;
         let geometry = WindowPlacementService::bottom_right(
             work_area,
             Self::logical_size(),
             DEFAULT_LOGICAL_MARGIN,
+            scale_factor,
         );
 
         let pos = PhysicalPosition::new(geometry.x, geometry.y);

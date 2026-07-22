@@ -28,8 +28,13 @@ pub struct WindowGeometry {
 }
 
 /// Port the window service uses to talk to the underlying windowing API.
+///
+/// `Send + Sync` is required so the trait can be used as
+/// `Arc<dyn WindowPort>` from services managed by Tauri (which requires
+/// `Send + Sync + 'static`). Without these supertraits, the lifecycle
+/// and tray services couldn't share a single window reference.
 #[allow(clippy::missing_errors_doc)]
-pub trait WindowPort {
+pub trait WindowPort: Send + Sync {
     /// Locate the main window, configure click-through, and move it to
     /// its default position. Must be idempotent.
     ///

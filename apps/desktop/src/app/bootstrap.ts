@@ -3,10 +3,15 @@ import { notifyFrontendReady } from '@platform/tauri/lifecycleClient';
 /**
  * One-time startup work. Installed before React mounts so the first
  * render already runs with global handlers in place.
+ *
+ * Note: `notifyFrontendReady` is intentionally NOT awaited here. The
+ * plan calls for the IPC to fire AFTER the first paint so the
+ * transparent window never shows a white flash. `main.tsx` calls
+ * `requestAnimationFrame(notifyFrontendReadySafely)` immediately after
+ * `createRoot(...).render(...)` to enforce that ordering.
  */
-export async function bootstrap(): Promise<void> {
+export function bootstrap(): void {
   installGlobalErrorHandlers();
-  await notifyFrontendReadySafely();
 }
 
 /**
@@ -15,7 +20,7 @@ export async function bootstrap(): Promise<void> {
  * whole window — the window will simply stay hidden, which is the
  * correct fallback.
  */
-async function notifyFrontendReadySafely(): Promise<void> {
+export async function notifyFrontendReadySafely(): Promise<void> {
   try {
     await notifyFrontendReady();
   } catch (err) {
@@ -30,5 +35,12 @@ function installGlobalErrorHandlers(): void {
   });
   window.addEventListener('unhandledrejection', (event) => {
     console.warn('[dopet][unhandled-rejection]', event.reason);
+  });
+  // Suppress the WebView2 default context menu. The window is click-
+  // through on the desktop, but right-clicks that reach the webview
+  // (e.g. via accessibility tooling or future non-click-through modes)
+  // should not show a browser menu in a non-interactive overlay.
+  window.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
   });
 }
