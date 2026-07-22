@@ -63,6 +63,23 @@ impl WindowService {
 
 impl WindowPort for WindowService {
     fn prepare_main_window(&self) -> Result<(), WindowError> {
+        // Enforce the overlay's window flags from Rust, the same way
+        // `move_to_default_position` enforces size/position. The config
+        // declares intent, but `tauri.windows.conf.json` is JSON Merge
+        // Patch (RFC 7386) — an `app.windows` array there would REPLACE
+        // (not merge with) the base array and silently strip these flags,
+        // turning the overlay into a normal titled taskbar window. Setting
+        // them here guarantees the behaviour regardless of config drift.
+        self.window
+            .set_decorations(false)
+            .map_err(|e| map_err(&e))?;
+        self.window
+            .set_skip_taskbar(true)
+            .map_err(|e| map_err(&e))?;
+        self.window
+            .set_always_on_top(true)
+            .map_err(|e| map_err(&e))?;
+
         // Click-through stays OFF: the user drags the visible surface to
         // reposition the window, so the webview must receive cursor
         // events (mousedown -> `startDragging`). Toggling click-through

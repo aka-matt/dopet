@@ -1,13 +1,5 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "app": {
-    "windows": [
-      {
-        "label": "main",
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI"
-      }
-    ]
-  },
   "bundle": {
     "windows": {
       "webviewInstallMode": {

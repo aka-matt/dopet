@@ -8,6 +8,8 @@
 //! - the CSP string equals the plan's starting CSP exactly
 //! - no forbidden Tauri plugins are enabled
 //! - `devtools` is explicitly disabled in window config
+//! - the platform config never redefines `app/windows` (would strip
+//!   the main window's flags via RFC 7386 array replacement)
 //! - the `withGlobalTauri` flag is `false`
 //!
 //! If you intentionally change any of these, update both the test and
@@ -123,6 +125,28 @@ fn with_global_tauri_is_false() {
         .and_then(serde_json::Value::as_bool)
         .expect("app.withGlobalTauri must be a bool");
     assert!(!flag, "withGlobalTauri must be false in v0.0.1");
+}
+
+#[test]
+fn platform_windows_config_does_not_override_main_window() {
+    // `tauri.windows.conf.json` is JSON Merge Patch (RFC 7386) merged
+    // over `tauri.conf.json`. Arrays are *replaced*, not element-merged,
+    // so if `app.windows` appeared here it would silently strip every
+    // per-window flag (decorations, skipTaskbar, alwaysOnTop, visible,
+    // transparent, ...) from the main window on Windows — turning the
+    // overlay into a normal titled taskbar window. Platform-specific
+    // window needs must live in the base config's window object
+    // instead (e.g. `additionalBrowserArgs`, which is a no-op on
+    // non-Windows). `prepare_main_window` also enforces the flags from
+    // Rust as a defence in depth.
+    let raw = read_file("tauri.windows.conf.json");
+    let value: serde_json::Value =
+        serde_json::from_str(&raw).expect("tauri.windows.conf.json is valid JSON");
+    assert!(
+        value.pointer("/app/windows").is_none(),
+        "tauri.windows.conf.json must not define app/windows — the array \
+         is replaced (RFC 7386) and would silently strip the main window's flags"
+    );
 }
 
 #[test]

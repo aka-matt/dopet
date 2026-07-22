@@ -712,15 +712,15 @@ v0.0.1 可通过一个最小 Tauri command 完成，不需要事件总线框架�
 apps/desktop/src-tauri/tauri.conf.json
 ```
 
-将 Windows 特有窗口配置放在：
+Windows 特有的**打包**设置放在：
 
 ```text
 apps/desktop/src-tauri/tauri.windows.conf.json
 ```
 
-Tauri 支持平台特定配置文件与主配置合并，这有利于后续添加 macOS 和 Linux 设置。
+Tauri 用 JSON Merge Patch（RFC 7386）合并平台配置。**数组是整体替换，不是按元素合并**——因此 `tauri.windows.conf.json` **绝不能**再定义 `app.windows`，否则会静默抹掉主配置里所有窗口标志（`decorations` / `skipTaskbar` / `alwaysOnTop` / `visible` / `transparent` 等），把悬浮层变成普通带标题栏的任务栏窗口。Windows 特有的窗口字段（如 `additionalBrowserArgs`）直接写进主配置的 window 对象即可（非 Windows 平台忽略）。`prepare_main_window` 也会在 Rust 侧强制 `decorations=false` / `skipTaskbar=true` / `alwaysOnTop=true`，作为防御。
 
-Windows 窗口配置示例：
+主配置窗口示例（`tauri.conf.json`）：
 
 ```json
 {
@@ -745,7 +745,8 @@ Windows 窗口配置示例：
         "focus": false,
         "focusable": false,
         "visible": false,
-        "noRedirectionBitmap": true
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI"
       }
     ]
   }
@@ -763,16 +764,18 @@ Windows 窗口配置示例：
 | `focus: false` | 启动时不抢焦点 |
 | `focusable: false` | v0.0.1 完全不接收键盘焦点 |
 | `visible: false` | 首屏准备完成后再显示 |
-| `noRedirectionBitmap: true` | Windows 透明窗口减少白闪 |
 | `shadow: false` | 避免无边框窗口额外边缘 |
 | `resizable: false` | v0.0.1 固定尺寸 |
+| `dragDropEnabled: false` | 避免 WebView2 原生拖拽与窗口拖拽竞争 |
+| `additionalBrowserArgs` | WebView2 关闭无关 UI 特性 |
 
 注意：
 
 - `focusable: false` 适用于 v0.0.1。未来需要输入框或键盘交互时，不能继续全局设置为 false；
 - 未来应把“展示窗口”和“交互窗口”拆开，而不是不断改变一个窗口的所有属性；
 - `skipTaskbar: true` 时必须提供托盘退出入口；
-- 始终置顶不意味着覆盖 Windows 安全桌面、UAC 界面或某些独占全屏应用。
+- 始终置顶不意味着覆盖 Windows 安全桌面、UAC 界面或某些独占全屏应用；
+- `tauri.windows.conf.json` 只放 `bundle.windows`（如 `webviewInstallMode`），不放 `app.windows`。
 
 ---
 
@@ -1766,7 +1769,7 @@ WebView2 策略：
 
 | 风险 | 影响 | 缓解 |
 |---|---|---|
-| 透明窗口白闪 | 启动体验差 | `visible:false`、ready 后 show、`noRedirectionBitmap`、真机测试 |
+| 透明窗口白闪 | 启动体验差 | `visible:false`、ready 后 show、真机测试 |
 | 拖拽失效或窗口拦截点击 | 窗口无法移动或挡住其下方操作 | `mousedown → startDragging` 链路集中在 `windowClient.ts`、Windows 冒烟测试覆盖拖拽、托盘可隐藏窗口 |
 | `react-type-animation` props 不更新 | 后续轮播异常 | 统一 wrapper、使用 key remount 或替换实现 |
 | 无任务栏且无退出入口 | 用户无法正常关闭 | v0.0.1 必须提供托盘退出 |

@@ -16,6 +16,7 @@
         "label": "main",
         "title": "dopet",
         "devtools": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI",
         "width": 420,
         "height": 92,
         "minWidth": 280,
@@ -32,7 +33,6 @@
         "focus": false,
         "focusable": false,
         "visible": false,
-        "noRedirectionBitmap": true,
         "center": false,
         "dragDropEnabled": false
       }

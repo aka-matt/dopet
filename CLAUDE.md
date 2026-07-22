@@ -60,7 +60,7 @@ apps/desktop/                runnable Tauri product
     src/modules/{window,lifecycle,tray}/   business modules with Port traits
     src/platform/windows/    only place Win32 / WebView2-specific code lives
     tauri.conf.json          cross-platform config
-    tauri.windows.conf.json  Windows-specific window config (merged by Tauri)
+    tauri.windows.conf.json  Windows-only bundle settings (must NOT redefine app.windows — RFC 7386 array-replace strips base window flags)
     capabilities/main.json   minimal capability set for the "main" window
 packages/contracts/          TS DTOs shared between frontend and Rust (events.ts, commands.ts)
 packages/config/             shared eslint, typescript, prettier configs
