@@ -690,9 +690,15 @@ main.tsx
 `frontend_ready` 的意义：
 
 - Rust 创建主窗口时先设为不可见；
-- React 完成首屏渲染后通知 Rust；
+- React 完成首屏渲染后通知 Rust（由已挂载组件的 effect 发出——`render()` 返回不代表 commit 完成；再推迟一帧确保内容已绘制）；
 - Rust 再显示窗口；
 - 减少透明窗口启动时的白闪或空白窗口。
+
+可靠性约束：
+
+- Rust 只在 `show()` 成功后才提交 ready 状态；失败时保持未就绪，前端可有限次重试，避免一次瞬态错误导致窗口永久隐藏；
+- `WindowOperationFailed` 按可重试错误返回；
+- StrictMode 双调用与重试都是幂等的（ready 后重复信号不再重复 `show()`）。
 
 v0.0.1 可通过一个最小 Tauri command 完成，不需要事件总线框架。
 

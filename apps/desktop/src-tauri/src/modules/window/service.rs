@@ -110,7 +110,12 @@ impl WindowPort for WindowService {
     }
 
     fn visibility(&self) -> Result<WindowVisibility, WindowError> {
-        Ok(if self.window.is_visible().unwrap_or(false) {
+        // A failed query must surface as an error, not be swallowed
+        // into `Hidden` — otherwise the tray would mask the root cause
+        // and try to `show` a window whose handle is broken (review
+        // Medium #4).
+        let visible = self.window.is_visible().map_err(|e| map_err(&e))?;
+        Ok(if visible {
             WindowVisibility::Shown
         } else {
             WindowVisibility::Hidden

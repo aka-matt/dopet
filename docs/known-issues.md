@@ -14,12 +14,7 @@
    The greeting always appears on the same monitor the Tauri runtime
    picks. Moving it between monitors is a feature, not a bug.
 
-3. **No keyboard / mouse interaction.** Mouse clicks pass through
-   (`ignore_cursor_events = true`), and the window can never receive
-   focus (`focusable: false`). This is the product definition, not a
-   regression.
-
-4. **No tray balloon notifications.** Disabling `notification` is a
+3. **No tray balloon notifications.** Disabling `notification` is a
    §3 security requirement; tray events are silent.
 
 ## Packaging

@@ -15,6 +15,8 @@ pub mod modules;
 pub mod platform;
 pub mod state;
 
+use std::sync::Arc;
+
 use state::AppState;
 use tauri::Manager;
 
@@ -28,8 +30,13 @@ use tauri::Manager;
 /// immediately rather than being swallowed.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .manage(AppState::default())
+    let app = tauri::Builder::default()
+        // Managed as `Arc<AppState>` so the tray service, this window
+        // event handler, and the lifecycle command all share ONE set of
+        // atomics. Managing a bare `AppState` and `.clone()`-ing it used
+        // to fork the flags: the tray set `quit_requested` on a private
+        // copy this handler never observed (review High #3).
+        .manage(Arc::new(AppState::default()))
         .invoke_handler(tauri::generate_handler![
             commands::lifecycle::frontend_ready
         ])
@@ -42,7 +49,11 @@ pub fn run() {
                 return;
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                let state = window.app_handle().state::<AppState>();
+                // Only an ordinary user close is converted to hide. A
+                // quit that already passed through the tray sets the
+                // shared flag and is allowed; Windows session end never
+                // reaches this handler as a close request (see below).
+                let state = window.app_handle().state::<Arc<AppState>>();
                 if state.quit_requested() {
                     return;
                 }
@@ -52,6 +63,17 @@ pub fn run() {
                 api.prevent_close();
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running dopet");
+        .build(tauri::generate_context!())
+        .expect("error while building dopet");
+
+    // `ExitRequested` is never vetoed: the tray "Quit" path
+    // (`AppHandle::exit`) and Windows session end / system shutdown must
+    // always succeed (plan §10.5). On session end, tao maps
+    // `WM_ENDSESSION` to an event-loop exit rather than a window close
+    // request, so the close-to-hide policy above cannot block shutdown.
+    app.run(|_app_handle, event| {
+        if let tauri::RunEvent::ExitRequested { .. } = event {
+            // Intentionally no `api.prevent_exit()`.
+        }
+    });
 }

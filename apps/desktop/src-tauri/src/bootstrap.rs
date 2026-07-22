@@ -36,8 +36,11 @@ pub fn configure(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let window = app
         .get_webview_window("main")
         .ok_or("main window not found")?;
-    let state = app.state::<AppState>();
-    let state = state.inner().clone();
+    // `lib.rs` manages an `Arc<AppState>`; cloning the Arc shares the
+    // same atomics with the lifecycle command and the window-event
+    // handler. A by-value copy would silently fork the quit flag (see
+    // review High #3).
+    let state: Arc<AppState> = app.state::<Arc<AppState>>().inner().clone();
 
     let window_service = WindowService::new(window);
     window_service.prepare_main_window()?;
@@ -52,7 +55,7 @@ pub fn configure(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     // the `frontend_ready` command can resolve it via `State<'_, _>`.
     // Without this, the IPC handler fails to find the state and the
     // main window stays hidden forever (see review Important #1).
-    let lifecycle = LifecycleService::new(window_port.clone(), state.clone());
+    let lifecycle = LifecycleService::new(window_port.clone());
     app.manage(lifecycle);
 
     let tray = TrayService::new(app.handle().clone(), state, window_port);

@@ -21,36 +21,51 @@ pub struct LifecycleService {
 
 impl LifecycleService {
     #[must_use]
-    pub fn new(window: Arc<dyn WindowPort>, _state: AppState) -> Self {
+    pub fn new(window: Arc<dyn WindowPort>) -> Self {
         Self { window }
     }
 
-    /// Show the main window if the frontend hasn't already done so.
+    /// Show the main window if it hasn't been shown yet.
+    ///
+    /// The ready flag is committed **only after** a successful
+    /// `show()`. If the platform refuses the first attempt (session
+    /// switch, desktop not reached yet), the flag stays `false` so a
+    /// later retry calls `show()` again — a transient failure can no
+    /// longer leave the window hidden forever while the DTO claims it
+    /// is visible (review Critical #1).
     ///
     /// # Errors
     ///
     /// - `AppErrorCode::WindowNotFound` if the underlying window handle
-    ///   is missing.
+    ///   is missing (not retryable).
     /// - `AppErrorCode::WindowOperationFailed` if the platform refuses
-    ///   to show the window (e.g. during session tear-down, or when the
-    ///   desktop hasn't been reached yet). The error is **not**
-    ///   retried automatically; the caller decides whether to retry.
+    ///   to show the window. Marked retryable; the frontend retries a
+    ///   bounded number of times.
     pub fn handle_frontend_ready(&self, state: &AppState) -> Result<FrontendReadyResult, AppError> {
-        if !state.mark_frontend_ready() {
-            // Already shown — return success without re-showing.
+        if state.frontend_ready() {
+            // Already shown — a duplicate signal (StrictMode double
+            // effect, frontend retry after a later failure) must not
+            // re-show a window the user hid via the tray.
             return Ok(FrontendReadyResult::shown());
         }
         self.window
             .show_main_window()
             .map_err(|e| window_err_to_app_err(&e))?;
+        state.mark_frontend_ready();
         Ok(FrontendReadyResult::shown())
     }
 }
 
 fn window_err_to_app_err(err: &dopet_core::WindowError) -> AppError {
-    let code = match err {
-        dopet_core::WindowError::NotFound => AppErrorCode::WindowNotFound,
-        dopet_core::WindowError::OperationFailed(_) => AppErrorCode::WindowOperationFailed,
-    };
-    AppError::new(code, err.to_string(), false)
+    match err {
+        dopet_core::WindowError::NotFound => {
+            AppError::new(AppErrorCode::WindowNotFound, err.to_string(), false)
+        }
+        // Transient platform failures (desktop not ready yet, session
+        // switch) are worth retrying — the ready flag was not committed,
+        // so a retry re-attempts `show`.
+        dopet_core::WindowError::OperationFailed(_) => {
+            AppError::new(AppErrorCode::WindowOperationFailed, err.to_string(), true)
+        }
+    }
 }

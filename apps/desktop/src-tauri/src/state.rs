@@ -1,4 +1,8 @@
-//! Shared application state. Held in `tauri::Builder::manage`.
+//! Shared application state. Held in `tauri::Builder::manage` inside an
+//! `Arc`, and every consumer (lifecycle command, tray service, window
+//! event handler) shares that single `Arc<AppState>` — never a by-value
+//! copy. The atomics must stay shared so `quit_requested` written by
+//! the tray is observed by the close-to-hide policy.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -28,21 +32,7 @@ impl AppState {
             .is_ok()
     }
 
-    #[allow(dead_code)]
     pub fn frontend_ready(&self) -> bool {
         self.frontend_ready.load(Ordering::SeqCst)
-    }
-}
-
-// Manual Clone so the underlying atomics are duplicated rather than
-// shared (matches Tauri's `State<T>` semantics: each managed value is
-// a singleton, but `clone()` lets callers move it into service
-// constructors that take ownership).
-impl Clone for AppState {
-    fn clone(&self) -> Self {
-        Self {
-            quit_requested: AtomicBool::new(self.quit_requested.load(Ordering::SeqCst)),
-            frontend_ready: AtomicBool::new(self.frontend_ready.load(Ordering::SeqCst)),
-        }
     }
 }

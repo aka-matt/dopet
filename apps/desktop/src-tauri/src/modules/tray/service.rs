@@ -15,6 +15,9 @@ use crate::state::AppState;
 
 /// Depends on the `WindowPort` trait (not the concrete Tauri
 /// implementation) so it can be unit-tested with a mock port.
+///
+/// `state` is the shared `Arc<AppState>` managed by Tauri — the same
+/// instance the window-event handler reads `quit_requested` from.
 #[derive(Clone)]
 pub struct TrayService {
     app: AppHandle,
@@ -23,12 +26,8 @@ pub struct TrayService {
 }
 
 impl TrayService {
-    pub fn new(app: AppHandle, state: AppState, window: Arc<dyn WindowPort>) -> Self {
-        Self {
-            app,
-            state: Arc::new(state),
-            window,
-        }
+    pub fn new(app: AppHandle, state: Arc<AppState>, window: Arc<dyn WindowPort>) -> Self {
+        Self { app, state, window }
     }
 
     /// Register the tray icon, menu, and click handlers.

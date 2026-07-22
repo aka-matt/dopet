@@ -96,7 +96,7 @@ Forbidden edges:
 - `selectRandomGreeting(greetings, random = Math.random)` returns the fallback string when the list is empty; it must never return `undefined`. Tests must cover empty list, single element, `random() ≈ 0`, `random() ≈ 1`.
 - Only `GreetingTypewriter.tsx` may import `react-type-animation`. Pass `wrapper="span"`, `cursor={true}`, `repeat={0}`, `speed={55}`. The library memoizes internally, so to swap greeting text later either change `key` on `TypeAnimation` or replace the wrapper with a hand-rolled typewriter.
 - Greeting strings live in `apps/desktop/src/modules/greeting/data/greetings.zh-CN.json` (UTF-8, no HTML, no remote fetching, locale-tagged filenames for future i18n).
-- `main.tsx` calls `bootstrap()` → installs global error handlers → renders `<App/>` → invokes `notifyFrontendReady()` so Rust shows the window after first paint (prevents white flash on transparent windows).
+- `main.tsx` calls `bootstrap()` → installs global error handlers → renders `<App/>`. `App`'s mount effect (guaranteed to run after React's first commit — a bare `requestAnimationFrame` after `render()` is not) defers one animation frame, then `notifyFrontendReadySafely()` invokes `lifecycle_frontend_ready` with a bounded retry so Rust shows the window with content on screen (prevents white flash on transparent windows). Rust commits its ready flag only after a successful `show()`, so retries and StrictMode double effects are safe.
 - Root CSS: `html/body/#root` full size, `overflow: hidden`, `background: transparent`, `user-select: none`, no focus outlines (the window is non-focusable).
 - No router, no Redux, no Zustand in v0.0.1. Local React state only.
 

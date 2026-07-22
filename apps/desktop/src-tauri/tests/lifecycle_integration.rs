@@ -37,6 +37,10 @@ impl MockWindowPort {
         *self.forced_error.lock().expect("mock lock") = Some(err);
     }
 
+    fn clear_error(&self) {
+        *self.forced_error.lock().expect("mock lock") = None;
+    }
+
     fn show_count(&self) -> usize {
         self.show_calls.load(Ordering::SeqCst)
     }
@@ -88,7 +92,7 @@ fn clone_window_err(err: &WindowError) -> WindowError {
 fn frontend_ready_shows_window_once() {
     let mock = Arc::new(MockWindowPort::default());
     let port: Arc<dyn WindowPort> = mock.clone();
-    let service = LifecycleService::new(port, AppState::default());
+    let service = LifecycleService::new(port);
     let state = AppState::default();
 
     let first = service
@@ -110,7 +114,7 @@ fn frontend_ready_surfaces_structured_error_on_window_failure() {
     let mock = Arc::new(MockWindowPort::default());
     mock.fail_with(WindowError::OperationFailed("access denied".into()));
     let port: Arc<dyn WindowPort> = mock.clone();
-    let service = LifecycleService::new(port, AppState::default());
+    let service = LifecycleService::new(port);
 
     let err = service
         .handle_frontend_ready(&AppState::default())
@@ -118,26 +122,46 @@ fn frontend_ready_surfaces_structured_error_on_window_failure() {
 
     assert_eq!(err.code, AppErrorCode::WindowOperationFailed);
     assert!(err.message.contains("access denied"));
-    assert!(!err.retryable);
+    // Operation failures are transient (desktop not ready yet, session
+    // switch): the ready flag is not committed, so retrying re-attempts
+    // `show` — the DTO must advertise that.
+    assert!(err.retryable);
 }
 
 #[test]
-fn frontend_ready_is_idempotent_after_a_failed_show() {
+fn frontend_ready_retries_show_after_a_failed_attempt() {
     let mock = Arc::new(MockWindowPort::default());
-    mock.fail_with(WindowError::OperationFailed("first attempt".into()));
+    mock.fail_with(WindowError::OperationFailed("desktop not ready".into()));
     let port: Arc<dyn WindowPort> = mock.clone();
-    let service = LifecycleService::new(port, AppState::default());
+    let service = LifecycleService::new(port);
     let state = AppState::default();
 
-    // First attempt fails -> the state flag was still flipped to
-    // `frontend_ready = true` (we mark before show), so a second call
-    // is idempotent and returns success without calling `show` again.
-    // This is intentional: callers shouldn't see two consecutive
-    // failures just because the window refused once.
-    let _ = service.handle_frontend_ready(&state);
-    let second = service.handle_frontend_ready(&state).expect("second ok");
+    // A failed show must NOT commit the ready flag — otherwise one
+    // transient error would leave the window hidden forever while the
+    // app reports it as shown (review Critical #1).
+    let first = service.handle_frontend_ready(&state);
+    assert!(first.is_err());
+    assert!(
+        !state.frontend_ready(),
+        "failed show must not mark the frontend as ready"
+    );
+
+    // Once the platform recovers, a retry shows the window and only
+    // then commits the flag; the returned DTO reflects reality.
+    mock.clear_error();
+    let second = service.handle_frontend_ready(&state).expect("retry ok");
     assert_eq!(second, FrontendReadyResult::shown());
-    assert_eq!(mock.show_count(), 1, "show must be attempted exactly once");
+    assert!(state.frontend_ready());
+    assert_eq!(
+        mock.show_count(),
+        2,
+        "show must be re-attempted after a failure"
+    );
+
+    // A duplicate signal after success stays a no-op.
+    let third = service.handle_frontend_ready(&state).expect("duplicate ok");
+    assert_eq!(third, FrontendReadyResult::shown());
+    assert_eq!(mock.show_count(), 2);
 }
 
 #[test]
@@ -147,7 +171,7 @@ fn frontend_ready_does_not_call_unrelated_window_methods() {
     // are setup-time concerns; tray is the only caller of `hide`.
     let mock = Arc::new(MockWindowPort::default());
     let port: Arc<dyn WindowPort> = mock.clone();
-    let service = LifecycleService::new(port, AppState::default());
+    let service = LifecycleService::new(port);
 
     let _ = service.handle_frontend_ready(&AppState::default());
 
