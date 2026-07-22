@@ -1,0 +1,25 @@
+{
+  "name": "@dopet/config",
+  "version": "0.0.1",
+  "private": true,
+  "files": [
+    "eslint",
+    "typescript",
+    "prettier"
+  ],
+  "exports": {
+    "./eslint": "./eslint/index.cjs",
+    "./typescript/base": "./typescript/base.json",
+    "./typescript/library": "./typescript/library.json",
+    "./typescript/app": "./typescript/app.json",
+    "./prettier": "./prettier/index.cjs"
+  },
+  "scripts": {
+    "lint": "echo \"@dopet/config: no lint\"",
+    "typecheck": "echo \"@dopet/config: no typecheck\"",
+    "test": "echo \"@dopet/config: no tests\""
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

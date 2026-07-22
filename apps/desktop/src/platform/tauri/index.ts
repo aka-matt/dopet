@@ -1,0 +1,1 @@
+export { notifyFrontendReady } from './lifecycleClient';

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "Minimal capabilities for the non-interactive dopet window. No shell, fs, http, clipboard, opener, or global-shortcut.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

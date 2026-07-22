@@ -1,0 +1,85 @@
+//! Cross-platform window port.
+//!
+//! v0.0.1 implements the minimum surface required to:
+//! 1. Prepare the main window after Rust setup (apply click-through,
+//!    resolve default position).
+//! 2. Show / hide the window without leaking Tauri handles.
+//! 3. Toggle click-through should the interaction model change later.
+
+use crate::error::WindowError;
+
+/// Visibility state of the main window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowVisibility {
+    Hidden,
+    Shown,
+}
+
+/// Window geometry in physical pixels (as reported by the platform).
+///
+/// The placement service is responsible for translating between logical
+/// and physical pixels and for respecting the work area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowGeometry {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Port the window service uses to talk to the underlying windowing API.
+#[allow(clippy::missing_errors_doc)]
+pub trait WindowPort {
+    /// Locate the main window, configure click-through, and move it to
+    /// its default position. Must be idempotent.
+    ///
+    /// # Errors
+    ///
+    /// Returns `WindowError::OperationFailed` when the platform call to
+    /// apply click-through fails (e.g. the window handle is no longer
+    /// valid).
+    fn prepare_main_window(&self) -> Result<(), WindowError>;
+
+    /// Show the main window. Called after the frontend signals ready.
+    ///
+    /// # Errors
+    ///
+    /// Returns `WindowError::OperationFailed` when the platform refuses
+    /// to reveal the window (e.g. permissions on a locked-down session).
+    fn show_main_window(&self) -> Result<(), WindowError>;
+
+    /// Hide the main window without exiting the process.
+    ///
+    /// # Errors
+    ///
+    /// Returns `WindowError::OperationFailed` when the platform refuses
+    /// to hide the window.
+    fn hide_main_window(&self) -> Result<(), WindowError>;
+
+    /// Toggle click-through. v0.0.1 sets it to true once and never
+    /// exposes this to the frontend; future interaction modes will use
+    /// it from Rust only.
+    ///
+    /// # Errors
+    ///
+    /// Returns `WindowError::OperationFailed` when the platform call to
+    /// flip cursor-event ignoring fails.
+    fn set_click_through(&self, enabled: bool) -> Result<(), WindowError>;
+
+    /// Compute the default bottom-right position and apply it.
+    ///
+    /// # Errors
+    ///
+    /// Returns `WindowError::NotFound` if no monitor is currently
+    /// available, or `WindowError::OperationFailed` when the platform
+    /// rejects the position / size update.
+    fn move_to_default_position(&self) -> Result<(), WindowError>;
+
+    /// Report current visibility (used for tray show/hide toggling).
+    ///
+    /// # Errors
+    ///
+    /// Returns `WindowError::OperationFailed` when the platform cannot
+    /// report visibility (e.g. the window has been destroyed).
+    fn visibility(&self) -> Result<WindowVisibility, WindowError>;
+}

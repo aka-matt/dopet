@@ -1,0 +1,19 @@
+{
+  "name": "@dopet/contracts",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "echo \"@dopet/contracts: no lint configured\"",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"@dopet/contracts: no tests\""
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}
